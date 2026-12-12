@@ -259,6 +259,7 @@ End Sub
 ' The buttons of the tab "HTML" this document adds to the ribbon of Word (customUI/customUI.xml). They need no
 ' event of Word: they also work in a document whose opening did not start this code.
 Public Sub DocHtml_RibbonOpen(Optional ByVal control As Object)
+    LogIt "ribbon: open in browser"
     DocHtml_Open
 End Sub
 
@@ -266,12 +267,14 @@ Public Sub DocHtml_RibbonToggle(Optional ByVal control As Object)
 #If Mac Then
     MsgBox Msg(MSG_MACPAUSE_KO, MSG_MACPAUSE_EN), vbInformation, "doc-html"
 #Else
+    LogIt "ribbon: pause / run"
     Hook
     DocHtml_Toggle
 #End If
 End Sub
 
 Public Sub DocHtml_RibbonCheck(Optional ByVal control As Object)
+    LogIt "ribbon: check"
     DocHtml_Check
 End Sub
 
