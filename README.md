@@ -103,13 +103,16 @@ python scripts\html2word.py chart --doc report.docx --at "replace:{{chart}}" --c
 
 만든 문서를 열면 Word 가 매크로를 물어봅니다. **콘텐츠 사용**을 누르면 페이지가 움직입니다.
 
+문서는 리본에 **HTML** 탭을 하나 더합니다: **브라우저로 열기** · **멈춤 / 다시** · **점검**. (빌드할 때 `--no-ribbon` 으로 뺄 수 있습니다.)
+
 | 하고 싶은 일 | 방법 |
 | --- | --- |
-| 페이지의 자리를 옮기거나 크기 바꾸기 | **Ctrl+Shift+H** 로 페이지를 잠깐 멈추면 그림이 나옵니다. 그림을 옮기고 다른 곳을 누르면 다시 돕니다 |
+| 페이지의 자리를 옮기거나 크기 바꾸기 | HTML 탭의 **멈춤 / 다시**(또는 **Ctrl+Shift+H**)로 페이지를 잠깐 멈추면 그림이 나옵니다. 그림을 옮기고 다른 곳을 누르면 다시 돕니다 |
+| 페이지를 브라우저로 보기 | 그림을 고르고 HTML 탭의 **브라우저로 열기** |
 | 페이지에서 본문으로 키보드 돌리기 | **Esc** |
 | 페이지 바꿔 끼우기 | `html2word.py 새페이지 --doc report.docm -o report.docm --replace 1` |
 | 문서에 든 블록 보기 | `html2word.py --doc report.docm --list` |
-| 잘 안 될 때 | Alt+F8 → `DocHtml_Check` 실행. 결과 창의 글을 그대로 알려 주세요 |
+| 잘 안 될 때 | HTML 탭의 **점검**(또는 Alt+F8 → `DocHtml_Check`). 결과 창의 글을 그대로 알려 주세요 |
 
 ## 문서와 연결하기
 
@@ -157,11 +160,26 @@ word.goto({ heading: 3 });                                     // 문서를 세 
 
 | 어디서 여나 | 무엇이 보이나 | 확인 |
 | --- | --- | --- |
-| **Windows 의 Word** (데스크톱, 매크로 허용) | 본문 그 자리에서 움직이고 문서와 양방향 | Windows 11, Word 16.0.20625 64비트, WebView2 158 에서 62가지 자동 시험 |
-| **Mac 의 Word** (매크로 허용) | 정지 그림. 두 번 누르면 브라우저로 열려 문서의 값을 보여 줌(읽기) | <!-- mac-status -->실제 Mac 에서 아직 확인하지 못함 |
+| **Windows 의 Word** (데스크톱, 매크로 허용) | 본문 그 자리에서 움직이고 문서와 양방향 | Windows 11, Word 16.0.20625 64비트, WebView2 158 에서 64가지 자동 시험 |
+| **Mac 의 Word** (매크로 허용) | 정지 그림. 두 번 누르면 브라우저로 열려 문서의 값을 보여 줌(읽기) | <!-- mac-status -->실제 Mac(macOS 26.7, Word for Mac 16.115)에서 확인. 확인한 것과 못한 것은 [아래](#mac-에서-확인한-것) |
 | 매크로를 허용하지 않은 Word, 웹용 Word, 휴대폰, 인쇄, PDF | 정지 그림 | 정지 그림이 문서에 들어 있는 것은 빌더 시험으로 확인. 웹용 Word 와 휴대폰 앱에서 직접 열어 보지는 못함 |
 
 **만드는 곳**: Windows · macOS · Linux (GitHub Actions 에서 올릴 때마다 시험: 세 곳의 최신 Python, Windows 의 Python 3.9).
+
+### Mac 에서 확인한 것
+
+GitHub Actions 의 실제 Mac(macOS 26.7.3, Apple 실리콘)에 Word for Mac 16.115.3 을 깔고, 사람이 하듯 화면을 눌러 본 결과입니다. 그 Word 는 라이선스가 없어 문서를 고칠 수 없는 상태였습니다.
+
+| 무엇 | 결과 |
+| --- | --- |
+| 매크로가 Mac 의 Word 에서 컴파일되고 돈다(`DocHtml_Check` 의 자체 시험) | 확인 |
+| 그림을 두 번 누르면 페이지가 Safari 로 열리고 문서의 값(콘텐츠 컨트롤 · 책갈피 · 표)을 보여 준다 | 확인 |
+| 매크로 `DocHtml_Open` 으로 연다(도구 > 매크로 > 매크로) | 확인 |
+| Windows 에서 만든 문서와 Mac 에서 만든 문서 | 둘 다 확인 |
+| Word 에서 값을 고치면 브라우저의 페이지가 따라온다 | **확인 못함** (그 Word 로는 문서를 고칠 수 없음) |
+| 리본 HTML 탭의 단추 | 탭과 단추는 보임. 그 Word 에서는 눌러도 매크로가 돌지 않았고, 라이선스가 있는 Word 에서는 **확인 못함** |
+
+알아 둘 것 하나: Word 가 꺼져 있다가 **그 문서로 켜지면** 문서의 코드가 스스로 시작하지 않았습니다(이미 켜져 있는 Word 에서 열면 시작합니다). 그때는 그림을 두 번 눌러도 열리지 않으니, **도구 > 매크로 > 매크로**에서 `DocHtml_Open` 을 한 번 실행하세요. 페이지가 열리고, 그 뒤로는 두 번 누르기도 됩니다.
 
 ## 성능
 
@@ -194,7 +212,7 @@ word.goto({ heading: 3 });                                     // 문서를 세 
 - 빌더: [scripts/html2word.py](scripts/html2word.py) — Python 표준 라이브러리만. 문서의 XML 과 VBA 프로젝트 파일을 직접 씁니다.
 - 매크로: [scripts/vba](scripts/vba) — 문서에 들어가는 그대로의 소스.
 - 페이지 스크립트: [scripts/js/word-bridge.js](scripts/js/word-bridge.js)
-- 시험: [tests](tests) — Word 없이 도는 셋(빌더, 페이지 스크립트, 정적 검사)은 GitHub Actions 에서, 실제 Word 로 하는 62가지와 성능 측정은 PC 에서.
+- 시험: [tests](tests) — Word 없이 도는 셋(빌더, 페이지 스크립트, 정적 검사)은 GitHub Actions 에서, 실제 Word 로 하는 64가지와 성능 측정은 PC 에서.
 
 기여는 [CONTRIBUTING.md](CONTRIBUTING.md), 보안은 [SECURITY.md](SECURITY.md).
 

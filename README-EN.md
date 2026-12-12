@@ -63,13 +63,16 @@ All options: `python scripts\html2word.py --help`, or [SKILL.md](SKILL.md) (Kore
 
 Open the result and choose **Enable Content** when Word asks about macros.
 
+The document adds a tab **HTML** to the ribbon: **Open in browser**, **Pause / run**, **Check** (leave it out with `--no-ribbon`).
+
 | To do | How |
 | --- | --- |
-| Move or resize the place of a page | **Ctrl+Shift+H** pauses the pages and shows the picture; move it, click elsewhere, the page runs again |
+| Move or resize the place of a page | **Pause / run** on the HTML tab (or **Ctrl+Shift+H**) pauses the pages and shows the picture; move it, click elsewhere, the page runs again |
+| See a page in the browser | select its picture, then **Open in browser** on the HTML tab |
 | Give the keyboard back to the text | **Esc** |
 | Swap a page | `html2word.py newpage --doc report.docm -o report.docm --replace 1` |
 | List the blocks of a document | `html2word.py --doc report.docm --list` |
-| Something is wrong | Alt+F8 → run `DocHtml_Check` and report what the box says |
+| Something is wrong | **Check** on the HTML tab (or Alt+F8 → `DocHtml_Check`); report what the box says |
 
 ## Link the page with the document
 
@@ -98,11 +101,26 @@ The whole interface: [references/word-api.md](references/word-api.md) (Korean; t
 
 | Opened in | What you see | Verified |
 | --- | --- | --- |
-| **Word for Windows** (desktop, macros allowed) | the page runs in the text, linked both ways | 62 automated tests on Windows 11, Word 16.0.20625 64-bit, WebView2 158 |
-| **Word for Mac** (macros allowed) | the still picture; a double click opens the page in the browser with the values of the document (read-only) | <!-- mac-status -->not yet verified on a real Mac |
+| **Word for Windows** (desktop, macros allowed) | the page runs in the text, linked both ways | 64 automated tests on Windows 11, Word 16.0.20625 64-bit, WebView2 158 |
+| **Word for Mac** (macros allowed) | the still picture; a double click opens the page in the browser with the values of the document (read-only) | <!-- mac-status -->verified on a real Mac (macOS 26.7, Word for Mac 16.115); what was and was not seen is [below](#what-was-verified-on-a-mac) |
 | Word without macros, Word for the web, phones, paper, PDF | the still picture | that the picture is in the document: builder tests. Not opened by hand in Word for the web or on a phone |
 
 **Building**: Windows, macOS, Linux (tested on every push: the current Python on all three, Python 3.9 on Windows).
+
+### What was verified on a Mac
+
+On a real Mac of GitHub Actions (macOS 26.7.3, Apple silicon) with Word for Mac 16.115.3, driven through the screen the way a person does. That Word had no licence, so it could not change documents.
+
+| What | Result |
+| --- | --- |
+| The macros compile and run in Word for Mac (the self test of `DocHtml_Check`) | verified |
+| A double click on the picture opens the page in Safari with the values of the document (content controls, bookmarks, tables) | verified |
+| The macro `DocHtml_Open` opens it (Tools > Macro > Macros) | verified |
+| A document built on Windows, and one built on the Mac | both verified |
+| The page in the browser follows changes made in Word | **not verified** (that Word cannot change a document) |
+| The buttons of the HTML tab | the tab and its buttons show; in that Word a press ran no macro, and a licensed Word was **not verified** |
+
+One thing to know: when Word is **started by opening the document**, the code of the document did not start by itself (it does when the document is opened in a Word that is already running). A double click then opens nothing: run `DocHtml_Open` once from **Tools > Macro > Macros**. The page opens, and from then on the double click works too.
 
 ## Performance
 

@@ -2,13 +2,14 @@
 
 ## 문서 안에 무엇이 들어가나
 
-`html2word.py` 가 만든 `.docm` 은 보통의 Word 문서에 세 가지가 더해진 것입니다.
+`html2word.py` 가 만든 `.docm` 은 보통의 Word 문서에 네 가지가 더해진 것입니다.
 
 | 무엇 | 어디에 | 누가 쓰나 |
 | --- | --- | --- |
 | **정지 그림** | 본문 속, 글과 함께 흐르는 그림. 대체 텍스트의 제목이 `htmlArea1`, `htmlArea2` … | 매크로 없는 Word, 웹용 Word, 휴대폰, 인쇄, PDF 가 보여 주는 것. 매크로는 이 그림의 자리를 페이지의 자리로 씁니다 |
 | **페이지 파일** | 사용자 지정 XML 파트(`customXml/item…xml`, 네임스페이스 `urn:dochtml:1`) 안에 base64 로 | 매크로가 꺼내 씁니다. 같은 내용의 파일은 한 번만 들어갑니다 |
 | **매크로** | `word/vbaProject.bin` (모듈 5개, 소스는 [scripts/vba](../scripts/vba)) | 문서를 열 때 페이지를 띄웁니다 |
+| **리본 탭** | `customUI/customUI.xml` — HTML 탭의 단추 셋(브라우저로 열기 · 멈춤 / 다시 · 점검) | 단추는 문서의 매크로를 부릅니다. Word 의 이벤트 없이도 도는 길입니다. `--no-ribbon` 으로 빼고, 자기 리본을 가진 문서에는 더하지 않습니다 |
 
 빌더는 Word 를 켜지 않습니다. 문서의 XML 을 직접 고치고, VBA 프로젝트 파일(압축된 소스가 든 복합 파일)도 직접 씁니다. 그래서 Windows · macOS · Linux 어디서나 만들 수 있고, 같은 PC 에서는 같은 입력이 바이트까지 같은 파일이 됩니다(시각이나 임의의 값을 넣지 않습니다. 압축 라이브러리의 판이 다른 PC 끼리는 압축된 바이트가 조금 다를 수 있습니다).
 Chrome 이나 Edge 가 있으면 페이지를 한 번 띄워 정지 그림을 찍고(`--no-browser` 로 끔), 이때 페이지의 높이(`--fluid`)와 페이지가 문서에서 읽는 것들의 목록도 알아냅니다.
@@ -52,12 +53,20 @@ Word 는 "글이 다시 놓였다"는 이벤트를 주지 않습니다. 그래�
 
 Mac 의 Word 는 VBA 가 창 안에 브라우저를 띄울 길을 주지 않습니다. 그래서 다른 길로 갑니다.
 
-1. 문서를 열면 정지 그림이 보입니다. 그림을 **두 번 누르거나** 매크로 `DocHtml_Open` 을 실행합니다.
+1. 문서를 열면 정지 그림이 보입니다. 그림을 **두 번 누르거나** 매크로 `DocHtml_Open` 을 실행합니다(도구 > 매크로 > 매크로).
 2. 매크로가 페이지 파일을 Word 가 쓸 수 있는 폴더에 풀고, 문서가 지금 가지고 있는 값(페이지가 읽는 콘텐츠 컨트롤·책갈피·표·제목·수치·테마)을 `word-snapshot.js` 로 함께 적습니다.
 3. `open` 으로 Mac 의 기본 브라우저에 페이지를 엽니다. 페이지의 `word.get` · `word.watch` · `data-word` 는 그 값들을 읽습니다.
 4. 문서가 열려 있는 동안 Word 에서 무언가 하면(커서 이동, 선택, 창 전환) 값이 달라졌는지 보고 `word-snapshot.js` 를 다시 적습니다. 브라우저의 페이지는 1초마다 그것을 다시 읽어 따라갑니다.
 
 브라우저의 페이지는 문서에 **쓰지 못합니다**(`word.live === false`, 쓰는 함수는 `false`). 읽는 화면으로는 온전하고, 고치는 일은 Windows 의 Word 에서 합니다.
+
+실제 Mac 에서 본 것(macOS 26.7.3 arm64, Word for Mac 16.115.3, 라이선스가 없어 문서를 고칠 수 없는 상태. GitHub Actions 의 Mac 에서 화면을 눌러 확인):
+
+- 1~3 은 확인했습니다: 매크로가 컴파일되고, 두 번 누르기와 `DocHtml_Open` 둘 다 Safari 에 문서의 값이 든 페이지를 엽니다. 페이지 파일은 Word 의 샌드박스 폴더 `~/Library/Containers/com.microsoft.Word/Data/tmp/doc-html/` 에 풀립니다.
+- 4 는 확인하지 못했습니다(그 Word 로는 문서를 고칠 수 없습니다).
+- Word 는 두 번 누르기를 알릴 때 아직 그림을 고르지 않은 상태입니다. 그래서 매크로는 커서 바로 옆의 그림도 그 페이지의 그림으로 봅니다.
+- Word 가 꺼져 있다가 그 문서로 켜지면 `Document_Open` 이 돌지 않았습니다(켜져 있는 Word 에서 열면 돕니다). 매크로를 하나라도 실행하면(`DocHtml_Open`, `DocHtml_Check`) 그때부터 Word 의 이벤트를 받아 두 번 누르기가 됩니다.
+- 리본 HTML 탭은 보이지만, 그 Word 에서는 단추를 눌러도 매크로가 돌지 않았습니다. 라이선스가 있는 Word 에서는 확인하지 못했습니다.
 
 ## 안전
 
@@ -73,7 +82,7 @@ Mac 의 Word 는 VBA 가 창 안에 브라우저를 띄울 길을 주지 않습�
 | `python tests/test_builder.py` | Python 만 | 빌더가 만든 문서를 다시 풀어 구조를 확인 (Windows · macOS · Linux) |
 | `node tests/js/run.js` | Node.js 만 | `word-bridge.js` 를 Word 안 / 브라우저 두 경우로 |
 | `tests\check-static.ps1` | Windows | 스크립트 문법, 인코딩, VBA 정적 검사, 판 번호, 문서 링크, 예제 파일에 사람 이름이 없는지 |
-| `tests\run-tests.ps1` | Windows + Word | 숨겨진 데스크톱에서 실제 Word 로 62가지: 자리, 스크롤·확대, 양방향 값, 표, 삽입, 저장, 닫기 |
+| `tests\run-tests.ps1` | Windows + Word | 숨겨진 데스크톱에서 실제 Word 로 64가지: 자리, 스크롤·확대, 양방향 값, 표, 삽입, 저장, 닫기 |
 | `tests\measure.ps1` | Windows + Word | 위 표의 숫자 |
 
 앞의 셋은 GitHub Actions 에서 올릴 때마다 돕니다([checks.yml](../.github/workflows/checks.yml)).

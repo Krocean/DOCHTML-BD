@@ -8,6 +8,8 @@
 - A page talks to the document through `window.word` (added to every page): `word.get/set/watch(key)`, `word.table/watchTable/setCell/appendRow(key)`, `word.headings()`, `word.stats()`, `word.selection()`, `word.goto(target)`, `word.insert({text|table|html, at, id, style})`, `word.resize/fit/autoFit`, `word.saveState/loadState`. Markup: `data-word`, `data-word-table`, `data-word-headings`, `data-word-stat`, `data-word-selection`, `<body data-word-fit>`.
 - Keys are names Word already has: the tag or title of a content control, a bookmark, a document variable (`var:`), a document property (`prop:`); tables by their title (Table properties > Alt text), a bookmark inside, or `#2`.
 - `word.live` is false in a browser (Mac, the still picture, a plain file): reads give what the document had, writes answer false.
+- The document adds a tab "HTML" to the ribbon (Open in browser, Pause / run, Check); `--no-ribbon` leaves it out.
+- Word for Mac (seen on macOS 26.7, Word 16.115): a double click on the picture or the macro `DocHtml_Open` opens the page in the browser. When Word is started by opening the document, run `DocHtml_Open` once (Tools > Macro > Macros); the buttons of the HTML tab are not verified there.
 
 ## Documents
 
