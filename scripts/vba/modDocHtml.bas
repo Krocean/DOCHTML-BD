@@ -203,6 +203,7 @@ Public Sub DocHtml_Start()
     If Not LoadData() Then Exit Sub
     Hook
 #If Mac Then
+    StartNote
 #Else
     CleanCache
     DhSync "start"
@@ -1082,6 +1083,9 @@ Private Function EventsText() As String
     On Error Resume Next
     s = "events " & IIf(mEvents Is Nothing, "off", "on") & ": started " & mEvN(0) & ", selection " & mEvN(1) & ", double click " & mEvN(2) & ", other " & mEvN(3)
     s = s & "; selected: kind " & Application.Selection.Type & ", " & (Application.Selection.End - Application.Selection.Start) & " long, page " & PageOfSelection()
+#If Mac Then
+    s = s & "; a document last started the code by itself: " & StartNoteText()
+#End If
     EventsText = s
 End Function
 
@@ -1144,6 +1148,38 @@ Private Function OsOpen(ByVal target As String, ByVal isUrl As Boolean) As Boole
     ThisDocument.FollowHyperlink link
     OsOpen = (Err.Number = 0)
     If Not OsOpen Then LogIt "open-fail " & Err.Number & " " & Err.Description
+End Function
+
+' When the document last started this code by itself, kept as a small file in the folder of the pages:
+' DocHtml_Check tells it, also when Word has forgotten in between what this code knew.
+Private Sub StartNote()
+    Dim f As Integer, p As String
+    On Error Resume Next
+    p = CacheRoot()
+    If Len(p) = 0 Then Exit Sub
+    f = FreeFile
+    Open p & Sep() & "dochtml-start.txt" For Output As #f
+    Print #f, Format$(Now, "yyyy-mm-dd hh:nn:ss")
+    Close #f
+End Sub
+
+Private Function StartNoteText() As String
+    Dim f As Integer, p As String, s As String
+    On Error GoTo Fail
+    StartNoteText = "never"
+    p = CacheRoot()
+    If Len(p) = 0 Then Exit Function
+    p = p & Sep() & "dochtml-start.txt"
+    If Not VbaExists(p) Then Exit Function
+    f = FreeFile
+    Open p For Input As #f
+    Line Input #f, s
+    Close #f
+    StartNoteText = s
+    Exit Function
+Fail:
+    On Error Resume Next
+    Close #f
 End Function
 
 Public Function DocHtml_Status() As String
