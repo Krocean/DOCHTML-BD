@@ -53,6 +53,9 @@ Private mDec(0 To 255) As Long, mDecReady As Boolean
 Private mLog As String
 Private mRoot As String
 Private mEvents As clsDhEvents
+' how often this code was started by the document and what Word has told it since (DocHtml_Check shows them):
+' 0 = starts, 1 = changes of the selection, 2 = double clicks, 3 = other events
+Private mEvN(0 To 3) As Long
 Private mResume As Boolean
 ' the pages that were opened in a browser: the values of the document are written again when they change
 Private mSnapOn() As Boolean, mSnapSig() As String, mSnapAny As Boolean, mSnapAt As Single
@@ -184,13 +187,21 @@ Public Sub AutoClose()
     DhClosing
 End Sub
 
-Public Sub DocHtml_Start()
+' The events of Word (clsDhEvents). Every way into this code asks for them: a document whose opening did not
+' run this code (macros allowed only afterwards) still answers a double click once a macro of it was run.
+Private Sub Hook()
     On Error Resume Next
-    If Not LoadData() Then Exit Sub
     If mEvents Is Nothing Then
         Set mEvents = New clsDhEvents
         Set mEvents.App = Application
     End If
+End Sub
+
+Public Sub DocHtml_Start()
+    On Error Resume Next
+    mEvN(0) = mEvN(0) + 1
+    If Not LoadData() Then Exit Sub
+    Hook
 #If Mac Then
 #Else
     CleanCache
@@ -218,6 +229,7 @@ Public Sub DocHtml_Open()
         MsgBox Msg(MSG_NODATA_KO, MSG_NODATA_EN), vbInformation, "doc-html"
         Exit Sub
     End If
+    Hook
     n = PageOfSelection()
     Err.Clear
     If n < 1 Or n > mCount Then n = FirstPage()
@@ -248,6 +260,11 @@ End Function
 ' Events of the application arrive here (clsDhEvents).
 Public Sub DhEvent(ByVal why As String)
     On Error Resume Next
+    If why = "select" Then
+        mEvN(1) = mEvN(1) + 1
+    Else
+        mEvN(3) = mEvN(3) + 1
+    End If
     If mSnapAny Then SnapRefresh False
 #If Mac Then
 #Else
@@ -278,6 +295,7 @@ End Sub
 Public Function DhDoubleClick() As Boolean
     Dim n As Long
     On Error Resume Next
+    mEvN(2) = mEvN(2) + 1
     If Not LoadData() Then Exit Function
     n = PageOfSelection()
     If n < 1 Or n > mCount Then Exit Function
@@ -511,14 +529,23 @@ End Function
 
 ' The page whose picture is selected in this document (0 when the selection is something else).
 Private Function PageOfSelection() As Long
-    Dim sel As Object
+    Dim sel As Object, r As Object, t As Long
     On Error GoTo Fail
     If Not Application.ActiveDocument Is ThisDocument Then Exit Function
     Set sel = Application.Selection
-    ' 7 = an inline picture is selected
-    If sel.Type <> 7 Then Exit Function
-    If sel.InlineShapes.Count <> 1 Then Exit Function
-    PageOfSelection = AreaPage(CStr(sel.InlineShapes(1).Title))
+    t = sel.Type
+    If t = 7 Then
+        ' 7 = an inline picture is selected
+        If sel.InlineShapes.Count <> 1 Then Exit Function
+        PageOfSelection = AreaPage(CStr(sel.InlineShapes(1).Title))
+    ElseIf t = 2 Then
+        ' A Word that may not change the document (read-only, Word for Mac without a licence) selects the
+        ' picture like a character: a normal selection of the picture alone, or with the end of its paragraph.
+        If sel.End - sel.Start < 1 Or sel.End - sel.Start > 2 Then Exit Function
+        Set r = sel.Range
+        If r.InlineShapes.Count <> 1 Then Exit Function
+        PageOfSelection = AreaPage(CStr(r.InlineShapes(1).Title))
+    End If
     Exit Function
 Fail:
 End Function
@@ -1049,13 +1076,24 @@ Fail:
     DocHtml_SelfTest = "error " & Err.Number & " " & Err.Description
 End Function
 
+' Whether Word tells this code what happens in the document, and what is selected now.
+Private Function EventsText() As String
+    Dim s As String
+    On Error Resume Next
+    s = "events " & IIf(mEvents Is Nothing, "off", "on") & ": started " & mEvN(0) & ", selection " & mEvN(1) & ", double click " & mEvN(2) & ", other " & mEvN(3)
+    s = s & "; selected: kind " & Application.Selection.Type & ", " & (Application.Selection.End - Application.Selection.Start) & " long, page " & PageOfSelection()
+    EventsText = s
+End Function
+
 ' What a person runs when a page does not come up (Alt+F8 on Windows, Tools > Macro > Macros on a Mac): what
 ' this document holds, and whether the files of its pages can be written on this computer. The same text is
 ' kept as the file dochtml-check.txt in the folder of the pages.
 Public Sub DocHtml_Check()
-    Dim s As String, f As Integer, p As String
+    Dim s As String, f As Integer, p As String, ev As String
     On Error Resume Next
-    s = "self test: " & DocHtml_SelfTest() & vbLf & DocHtml_Status()
+    ev = EventsText()
+    Hook
+    s = "self test: " & DocHtml_SelfTest() & vbLf & ev & vbLf & DocHtml_Status()
     If Len(s) > 1500 Then s = Left$(s, 1500)
     p = CacheRoot()
     If Len(p) > 0 Then
