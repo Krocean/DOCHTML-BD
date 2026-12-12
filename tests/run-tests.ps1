@@ -33,6 +33,50 @@ function WaitShown([int]$N, [int]$Sec = 25) {
   Say ("        page $N state: $st | " + (M 'DocHtml_Status'))
   return $false
 }
+# Presses a button of the ribbon by its name, the way a screen reader does (the ribbon of the hidden Word cannot
+# be clicked with the mouse). This is the real way from the button to the macro of the document.
+Add-Type -ReferencedAssemblies Accessibility -TypeDefinition @'
+using System; using System.Runtime.InteropServices; using Accessibility;
+public static class AccKit {
+  [DllImport("oleacc.dll")] static extern int AccessibleChildren(IAccessible c, int start, int count, [Out] object[] kids, out int got);
+  static int nodes;
+  static string NameOf(IAccessible a, object id) { try { return a.get_accName(id) ?? ""; } catch { return ""; } }
+  public static string Press(object root, string name) {
+    nodes = 0;
+    var a = root as IAccessible;
+    if (a == null) return "the ribbon is not accessible";
+    return Walk(a, name, 0) ?? "not found: " + name;
+  }
+  static string Walk(IAccessible a, string name, int depth) {
+    if (depth > 24 || nodes > 8000) return null;
+    int count = 0;
+    try { count = a.accChildCount; } catch { return null; }
+    if (count <= 0 || count > 400) return null;
+    var kids = new object[count]; int got = 0;
+    try { AccessibleChildren(a, 0, count, kids, out got); } catch { return null; }
+    for (int i = 0; i < got; i++) {
+      nodes++;
+      var ka = kids[i] as IAccessible;
+      if (ka == null) continue;
+      if (string.Equals(NameOf(ka, 0), name, StringComparison.OrdinalIgnoreCase)) {
+        try { ka.accDoDefaultAction(0); return "pressed " + name; } catch (Exception e) { return "press failed: " + e.Message; }
+      }
+      string r = Walk(ka, name, depth + 1);
+      if (r != null) return r;
+    }
+    return null;
+  }
+}
+'@
+function Press-Ribbon($App, [string]$Button) {
+  try {
+    $rb = $App.CommandBars.Item('Ribbon')
+    $t = [AccKit]::Press($rb, 'HTML')
+    if ($t -notlike 'pressed*') { return "tab: $t" }
+    Start-Sleep -Milliseconds 800
+    return [AccKit]::Press($rb, $Button)
+  } catch { return "failed: $($_.Exception.Message)" }
+}
 function WaitFor([scriptblock]$Test, [int]$Ms = 5000) {
   $sw = [Diagnostics.Stopwatch]::StartNew()
   while ($sw.ElapsedMilliseconds -lt $Ms) { if (& $Test) { return $true }; Start-Sleep -Milliseconds 120 }
@@ -218,11 +262,12 @@ if (-not $Only -or $Only -eq 'live') {
     Check 'pause: the views go, the pictures show' (WaitFor { (M 'DocHtml_State' @(1)) -like '2 False*' })
     [void](M 'DocHtml_Toggle')
     Check 'resume' (WaitShown 1)
-    # the buttons of the tab the document adds to the ribbon run the same code
-    [void](M 'DocHtml_RibbonToggle')
-    Check 'the button of the ribbon pauses the pages' (WaitFor { (M 'DocHtml_State' @(1)) -like '2 False*' })
-    [void](M 'DocHtml_RibbonToggle')
-    Check 'and runs them again' (WaitShown 1)
+    # the tab the document adds to the ribbon: its button is pressed, the macro of the document runs
+    $pr = Press-Ribbon $app 'Pause / run'
+    Check 'the ribbon has the tab HTML; its button Pause / run pauses the pages' (($pr -like 'pressed*') -and (WaitFor { (M 'DocHtml_State' @(1)) -like '2 False*' })) $pr
+    $pr = Press-Ribbon $app 'Pause / run'
+    Check 'pressed again, the pages run again' (($pr -like 'pressed*') -and (WaitShown 1)) $pr
+    if (-not (WaitShown 1 2)) { [void](M 'DocHtml_Toggle'); [void](WaitShown 1) }
 
     # saving
     $d.Save()
