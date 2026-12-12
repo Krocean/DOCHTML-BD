@@ -86,6 +86,13 @@ def main():
                 h.ElementTree.fromstring(body)
             except Exception as e:  # noqa: BLE001
                 check('well-formed XML: ' + name, False, e)
+    ui = f.get('customUI/customUI.xml', b'').decode('utf-8')
+    root_rels = f.get('_rels/.rels', b'').decode('utf-8')
+    check('the document adds its tab to the ribbon: three buttons that run macros of the document',
+          ui.count('<button ') == 3 and all(m in ui for m in ('DocHtml_RibbonOpen', 'DocHtml_RibbonToggle', 'DocHtml_RibbonCheck'))
+          and root_rels.count('ui/extensibility') == 1 and 'customUI/customUI.xml' in root_rels
+          and all(f'Public Sub {m}(' in (HOME / 'scripts' / 'vba' / 'modDocHtml.bas').read_text(encoding='ascii')
+                  for m in re.findall(r'onAction="([^"]+)"', ui)), ui[:300])
     check('the same pages give the same file again (byte for byte)', run([PAGES / 'hello', '-o', tmp / 'hello2.docm'])[0] == 0
           and out1.read_bytes() == (tmp / 'hello2.docm').read_bytes())
 
@@ -116,6 +123,7 @@ def main():
     doc = f['word/document.xml'].decode('utf-8')
     check('a second page joins the first', code == 0 and '<page n="1"' in data and '<page n="2"' in data and 'htmlArea1' in doc and 'htmlArea2' in doc, text)
     check('a fluid page is marked as such', re.search(r'<page n="2"[^>]*mode="fluid"', data) is not None, data[:400])
+    check('still one tab in the ribbon', f.get('_rels/.rels', b'').decode('utf-8').count('ui/extensibility') == 1)
     check('one macro project, one data part', sum(1 for n in f if n.endswith('vbaProject.bin')) == 1
           and sum(1 for n, b in f.items() if re.fullmatch(r'customXml/item\d+\.xml', n) and b'urn:dochtml:1' in b) == 1, sorted(f))
     code, text = run(['--doc', out2, '--list'])
@@ -128,6 +136,10 @@ def main():
     code, text = run([PAGES / 'hello', '-o', tmp / 'anon.docm', '--no-author'])
     core = parts(tmp / 'anon.docm').get('docProps/core.xml', b'').decode('utf-8')
     check('--no-author leaves no name of a person', code == 0 and re.search(r'<dc:creator>[^<]+</dc:creator>|<cp:lastModifiedBy>[^<]+</cp:lastModifiedBy>', core) is None, core)
+    code, text = run([PAGES / 'hello', '--doc', out2, '-o', tmp / 'plain.docm', '--no-ribbon', '--at', 'end'])
+    f = parts(tmp / 'plain.docm') if code == 0 else {}
+    check('--no-ribbon takes the tab away again', code == 0 and 'customUI/customUI.xml' not in f
+          and 'ui/extensibility' not in f.get('_rels/.rels', b'').decode('utf-8') and 'customUI' not in f.get('[Content_Types].xml', b'').decode('utf-8'), sorted(f))
     code, text = run([PAGES / 'hello', docx, '-o', tmp / 'dropped.docm'])
     check('a Word document among the pages is the document they go into', code == 0 and 'w:val="customer"' in parts(tmp / 'dropped.docm')['word/document.xml'].decode('utf-8'), text)
     code, text = run([tmp / 'nothing-here.html', '-o', tmp / 'x.docm'])
