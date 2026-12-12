@@ -37,9 +37,12 @@ jobs:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest]
-        python: ['3.9', '3.x']
+        python: ['3.x']
         include:
-          # (few runs on the Mac: its minutes cost more)
+          # the oldest Python the builder promises to run on
+          - os: windows-latest
+            python: '3.9'
+          # (one run on the Mac: its minutes cost more)
           - os: macos-latest
             python: '3.x'
     steps:

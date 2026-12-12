@@ -6,7 +6,7 @@
 
 ### 들어 있는 것
 
-- **빌더 `scripts/html2word.py`** (Python 3.9+, 표준 라이브러리만, Word 불필요): HTML 페이지를 `.docx` / `.docm` 의 본문에 넣어 `.docm` 을 만든다. 자리(`--at end|start|after:|before:|replace:|bookmark:`), 크기(`--size`, `--width`), 글처럼 흐르는 페이지(`--fluid`), Word 캡션(`--caption`), 블록 바꿔 끼우기(`--replace`), 목록(`--list`). Chrome / Edge 가 있으면 정지 그림을 실제 페이지로 찍는다. 같은 입력은 바이트까지 같은 파일이 된다.
+- **빌더 `scripts/html2word.py`** (Python 3.9+, 표준 라이브러리만, Word 불필요): HTML 페이지를 `.docx` / `.docm` 의 본문에 넣어 `.docm` 을 만든다. 자리(`--at end|start|after:|before:|replace:|bookmark:`), 크기(`--size`, `--width`), 글처럼 흐르는 페이지(`--fluid`), Word 캡션(`--caption`), 블록 바꿔 끼우기(`--replace`), 목록(`--list`). Chrome / Edge 가 있으면 정지 그림을 실제 페이지로 찍는다. 같은 PC 에서 같은 입력은 바이트까지 같은 파일이 된다.
 - **Windows 의 Word**: 페이지가 본문 속 그림 자리에서 Edge WebView2 로 돈다. 스크롤·확대·편집·창 나누기를 따라가고, 인쇄 모양과 웹 모양 보기에서 움직인다. 저장·인쇄할 때 정지 그림을 그 순간의 화면으로 바꾼다.
 - **Mac 의 Word**: 그림을 두 번 누르면(또는 `DocHtml_Open`) 페이지가 브라우저로 열리고, 문서가 가진 값을 읽는다.
 - **`window.word`**: 값(`get` · `set` · `watch` — 콘텐츠 컨트롤, 책갈피, 문서 변수, 문서 속성), 표(`table` · `watchTable` · `setCell` · `appendRow`), 구조(`headings` · `stats` · `selection` · `goto`), 본문에 쓰기(`insert` — 글, 표, 걸러 낸 HTML), 자리의 높이(`resize` · `fit` · `autoFit`), 문서의 글꼴·테마 색(CSS 변수), 페이지의 상태(`saveState` · `loadState`). 마크업만으로도 이어진다(`data-word`, `data-word-table`, `data-word-headings`, `data-word-stat`, `data-word-selection`, `data-word-fit`).
@@ -31,7 +31,7 @@ Windows 11, Word 16.0.20625 64비트, WebView2 158.
 ### 확인한 것
 
 - Windows 11, Word 16.0.20625 64비트: 실제 Word 로 62가지 자동 시험(`tests\run-tests.ps1`).
-- 빌더: Windows · macOS · Linux, Python 3.9 와 최신(GitHub Actions).
+- 빌더: Windows · macOS · Linux 의 최신 Python, Windows 의 Python 3.9 (GitHub Actions).
 - <!-- mac-status -->Mac 의 Word: 실제 Mac 에서 아직 확인하지 못함.
 
 ### 확인하지 못한 것
