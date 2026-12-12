@@ -48,7 +48,7 @@ browsers() {
 places() { echo "$HOME/Library/Containers/com.microsoft.Word" "$HOME/Library/Group Containers/UBF8T346G9.Office" /private/var/folders "$out"; }
 # where the files of the page went: $1 = the name the copy of word-snapshot.js gets
 where_files() {
-  for base in "$HOME/Library/Containers/com.microsoft.Word" "$HOME/Library/Group Containers/UBF8T346G9.Office" /private/var/folders "$out"; do
+  for base in "$HOME/Library/Containers/com.microsoft.Word" "$HOME/Library/Group Containers/UBF8T346G9.Office" /private/var/folders; do
     find "$base" -name 'word-snapshot.js' -not -path '*selftest_*' 2>/dev/null | while read -r f; do
       log "snapshot: $f"
       ls -la "$(dirname "$f")" | tee -a "$out/steps.log"
@@ -134,11 +134,23 @@ opened() {
   killall Safari >/dev/null 2>&1; sleep 2
   open -a "$app"; sleep 3
 }
-# the tab of the document in the ribbon, and its button "Open in browser": $1 = prefix
+# the tab of the document in the ribbon: a button is pressed with the mouse. $1 = prefix, $2 = name of the button,
+# $3 = where it is when the list of the window does not tell
+ribbon_press() {
+  told="$(osascript -l JavaScript "$here/ui.js" "$wd" ribbon HTML "$2" where 2>&1)"
+  log "ribbon: $(printf '%s' "$told" | tr '\n' '~' | cut -c1-1500)"
+  at="$(printf '%s\n' "$told" | sed -n 's/^spot: //p' | head -1)"
+  [ -z "$at" ] && at="$3"
+  sleep 1
+  shot "$1-tab"
+  log "mouse click on the button '$2' at $at"
+  cliclick "c:$at" >>"$out/steps.log" 2>&1
+  sleep 3
+  shot "$1-pressed"
+}
 ribbon_open() {
   forget
-  log "ribbon: $(osascript -l JavaScript "$here/ui.js" "$wd" ribbon HTML 'open in browser' 2>&1 | tr '\n' '~' | cut -c1-2500)"
-  shot "$1-tab"
+  ribbon_press "$1" 'open in browser' 39,125
   opened "$1" 'the button of the ribbon'
 }
 # a page down at a time until the orange bar of the chart is seen, then a double click on it: $1 = prefix
@@ -179,26 +191,27 @@ open_doc() {
 log 'B. the document built on Windows; Word is started by opening it. No macro is run by hand before the button.'
 open_doc "$out/win-built.docm" b fresh
 ribbon_open b-ribbon
+ribbon_press b-checkbutton 'check' 125,125
+cliclick kp:return >/dev/null 2>&1
+sleep 2
+where_check b-check-by-button.txt
 check b-check-after-ribbon
-double_click_picture b-dc
-check b-check-after-double-click
-page_picture b-page
 
-log 'B2. a second copy, opened in the running Word: the double click comes first, nothing else was run in it'
-cp "$out/win-built.docm" "$out/win-built-2.docm"
-open_doc "$out/win-built-2.docm" b2 running
-double_click_picture b2-dc
-check b2-check
-ribbon_open b2-ribbon
-
-if [ -f "$out/mac-built.docm" ]; then
-  log 'C. the document built on this Mac; Word is started by opening it'
-  open_doc "$out/mac-built.docm" c fresh
-  ribbon_open c-ribbon
-  check c-check
-  page_picture c-page
+if grep -q 'Contoso' "$out/b-ribbon-page.txt" 2>/dev/null; then
+  log 'V. not needed: the button opened the page'
 else
-  log 'C. the builder wrote no file'
+  log 'V. the same pages, the buttons declared the usual way (control As IRibbonControl)'
+  rm -rf "$out/vba-v"; cp -R "$root/scripts/vba" "$out/vba-v"
+  sed -i '' 's/(Optional ByVal control As Object)/(control As IRibbonControl)/' "$out/vba-v/modDocHtml.bas"
+  grep -c 'control As IRibbonControl' "$out/vba-v/modDocHtml.bas" | tee -a "$out/steps.log"
+  python3 "$root/scripts/html2word.py" "$root/examples/quarterly-report/chart" --doc "$root/examples/quarterly-report/report.docx"     --at 'replace:{{chart}}' --caption 'Revenue by quarter' -o "$out/variant.docm" --no-author --lang en --vba-dir "$out/vba-v" >>"$out/steps.log" 2>&1
+  if [ -f "$out/variant.docm" ]; then
+    open_doc "$out/variant.docm" v fresh
+    ribbon_open v-ribbon
+    check v-check
+  else
+    log 'V. the builder wrote no file'
+  fi
 fi
 
 log 'sandbox messages of the last minutes'

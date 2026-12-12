@@ -79,7 +79,15 @@ function run(argv) {
           if (role !== 'AXButton' && role !== 'AXMenuButton' && role !== 'AXCheckBox') continue;
           const text = nameOf(el);
           if (text) seen.push(text);
-          if (btnRe.test(text)) { el.click(); return text; }
+          if (btnRe.test(text)) {
+            if (argv[3] === 'where') {
+              // where the button is on the screen: the caller presses it with the mouse
+              try { const q = el.position(); const z = el.size(); out.push('spot: ' + Math.round(q[0] + z[0] / 2) + ',' + Math.round(q[1] + z[1] / 2)); } catch (e) { out.push('no place: ' + e); }
+              return text;
+            }
+            el.click();
+            return text;
+          }
         }
         return '';
       };
