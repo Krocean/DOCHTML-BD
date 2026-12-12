@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Note</title>
+<style>
+  html, body { margin: 0; }
+  body { font-family: var(--word-font, "Segoe UI", sans-serif); font-size: var(--word-font-size, 11pt); color: var(--word-color, #111); }
+  .note { border-left: 4px solid var(--word-accent-2, #ed7d31); background: #fff7ed; padding: 10px 14px; }
+  .note p { margin: 0 0 6px; }
+  button { font: inherit; }
+</style>
+</head>
+<body data-word-fit>
+<div class="note" id="note">
+  <p><b>Note.</b> This block is laid out as wide as the text of the document, in the font of the document.</p>
+  <p id="more"></p>
+  <button id="add" type="button">more lines</button>
+</div>
+<script>
+  window.T = { lines: 0 };
+  document.getElementById('add').addEventListener('click', function () {
+    T.lines += 3;
+    document.getElementById('more').innerHTML = new Array(T.lines + 1).join('another line of the note<br>');
+  });
+</script>
+</body>
+</html>

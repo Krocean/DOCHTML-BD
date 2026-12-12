@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Hello block</title>
+<meta name="description" content="A counter that shows the page is alive">
+<style>
+  html, body { margin: 0; height: 100%; background: #0f172a; color: #e2e8f0; font: 28px/1.3 "Segoe UI", system-ui, sans-serif; }
+  body { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+  #n { font-size: 96px; font-weight: 700; color: #38bdf8; font-variant-numeric: tabular-nums; }
+  button { font: inherit; font-size: 20px; padding: 8px 20px; border-radius: 8px; border: 0; background: #38bdf8; color: #0f172a; cursor: pointer; }
+</style>
+</head>
+<body>
+  <div>live HTML in a Word document</div>
+  <div id="n">0</div>
+  <button id="b" type="button">+1</button>
+<script>
+  var n = 0, el = document.getElementById('n');
+  window.__clicks = 0;
+  document.getElementById('b').addEventListener('click', function () { window.__clicks++; n += 1; el.textContent = n; });
+  window.__frames = 0;
+  (function tick() { window.__frames++; requestAnimationFrame(tick); })();
+</script>
+</body>
+</html>

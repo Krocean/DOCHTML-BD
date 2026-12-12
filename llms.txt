@@ -1,0 +1,23 @@
+# DOCHTML-BD (skill: doc-html)
+
+> Puts live HTML pages into a Word document (.docm). In Word for Windows the page runs in its place in the text (Edge WebView2 over an in-line picture) and is linked with the document both ways; Word for Mac opens the page in the browser (read-only); everything else shows a still picture that is renewed on save and print. The builder is plain Python 3.9+ and needs no Word.
+
+## Use
+
+- Build: `python scripts/html2word.py <page folder | .html | URL> [--doc report.docx] [-o out.docm] [--at end|start|after:TEXT|before:TEXT|replace:TEXT|bookmark:NAME] [--fluid] [--size 960x540] [--caption TEXT]`
+- A page talks to the document through `window.word` (added to every page): `word.get/set/watch(key)`, `word.table/watchTable/setCell/appendRow(key)`, `word.headings()`, `word.stats()`, `word.selection()`, `word.goto(target)`, `word.insert({text|table|html, at, id, style})`, `word.resize/fit/autoFit`, `word.saveState/loadState`. Markup: `data-word`, `data-word-table`, `data-word-headings`, `data-word-stat`, `data-word-selection`, `<body data-word-fit>`.
+- Keys are names Word already has: the tag or title of a content control, a bookmark, a document variable (`var:`), a document property (`prop:`); tables by their title (Table properties > Alt text), a bookmark inside, or `#2`.
+- `word.live` is false in a browser (Mac, the still picture, a plain file): reads give what the document had, writes answer false.
+
+## Documents
+
+- [SKILL.md](SKILL.md): how an AI agent uses the skill (Korean)
+- [references/word-api.md](references/word-api.md): the whole `window.word` (Korean; names as above)
+- [references/how-it-works.md](references/how-it-works.md): what is in the document, how the page follows its place, measured numbers (Korean)
+- [README-EN.md](README-EN.md): overview in English
+- [examples/quarterly-report](examples/quarterly-report): a chart that reads a table of the document, and an outline panel
+
+## Limits
+
+- In-text pages: Word for Windows desktop only, Print Layout and Web Layout, pictures in line with text, main text only.
+- The result is a macro-enabled document; without macros people see the still picture.

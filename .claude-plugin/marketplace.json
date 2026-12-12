@@ -1,0 +1,21 @@
+{
+  "name": "doc-html",
+  "description": "DOCHTML-BD: live web pages in the text of Word documents, linked both ways with content controls, bookmarks and tables (Edge WebView2)",
+  "owner": {
+    "name": "Krocean",
+    "url": "https://github.com/Krocean"
+  },
+  "plugins": [
+    {
+      "name": "doc-html",
+      "source": "./",
+      "description": "HTML 페이지를 Word 문서의 본문 그 자리에서 움직이게 하고 문서의 내용 컨트롤·책갈피·표·제목과 양방향으로 잇는 스킬. 보고서 안의 살아 있는 차트, 견적 계산기, 문서 목차 길잡이 만들기, 이미 있는 HTML 을 문서에 넣기. Windows·macOS·Linux 어디서나 Python 만으로 만들고, 결과 .docm 은 Windows Word 에서 문서 안에서 움직임(Mac Word 는 브라우저로 열림, 인쇄·PDF 에는 그 순간의 그림).",
+      "category": "productivity",
+      "tags": ["word", "docx", "docm", "html", "report", "document", "webview2", "windows", "macos", "vba"],
+      "homepage": "https://github.com/Krocean/DOCHTML-BD",
+      "repository": "https://github.com/Krocean/DOCHTML-BD",
+      "license": "MIT",
+      "author": { "name": "Krocean" }
+    }
+  ]
+}

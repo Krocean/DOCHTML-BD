@@ -1,0 +1,15 @@
+# Word's lock files of open documents
+~$*
+*.bak
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
+__pycache__/
+# local tool folders
+.claude/
+# what the tests build each time they run
+tests/out/
+tests/fixtures/
+# the document built by the command of the issue form "PC result" (.github/ISSUE_TEMPLATE/pc-result.md)
+dochtml-try*.docm

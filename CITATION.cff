@@ -1,0 +1,18 @@
+cff-version: 1.2.0
+message: "DOCHTML-BD 를 쓰셨다면 아래처럼 출처를 남겨 주세요. If you use DOCHTML-BD, please credit it as below."
+title: "DOCHTML-BD"
+type: software
+authors:
+  - name: "Krocean"
+    website: "https://github.com/Krocean"
+repository-code: "https://github.com/Krocean/DOCHTML-BD"
+url: "https://github.com/Krocean/DOCHTML-BD"
+abstract: "Agent skill and command-line tool that runs live HTML pages in the text of Word documents (Edge WebView2 in a .docm) and links them both ways with content controls, bookmarks, tables and headings."
+keywords:
+  - word
+  - docx
+  - html
+  - webview2
+  - report
+  - agent-skills
+license: MIT

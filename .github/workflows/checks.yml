@@ -1,0 +1,63 @@
+# What can be checked without Word: the static checks, the page script and the builder.
+# (The pages in a real Word are checked on a PC with tests\run-tests.ps1; a real Word for Mac on the mac-lab branch.)
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static:
+    name: static checks (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.x'
+      - name: tests\check-static.ps1
+        shell: powershell
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File tests\check-static.ps1
+
+  builder:
+    name: builder (${{ matrix.os }}, Python ${{ matrix.python }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ['3.9', '3.x']
+        include:
+          # (few runs on the Mac: its minutes cost more)
+          - os: macos-latest
+            python: '3.x'
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: the builder
+        run: python tests/test_builder.py
+      - name: the page script
+        run: node tests/js/run.js
+      - name: the examples build with a browser (the still pictures)
+        run: python examples/build_examples.py --out "${{ runner.temp }}/examples"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: examples-${{ matrix.os }}-py${{ matrix.python }}
+          path: ${{ runner.temp }}/examples
+          if-no-files-found: warn

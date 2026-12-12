@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Live sales</title>
+<meta name="description" content="A chart of the sales table of this document, with the customer and the total next to it">
+<style>
+  html, body { margin: 0; height: 100%; }
+  body { font-family: var(--word-font, "Segoe UI", sans-serif); color: var(--word-color, #111); background: #fff; display: grid;
+         grid-template-columns: 1.3fr 1fr; gap: 24px; padding: 24px; box-sizing: border-box; }
+  h1 { font-family: var(--word-heading-font, inherit); color: var(--word-heading-color, #1f3864); font-size: 26px; margin: 0 0 12px; }
+  .bars { display: flex; align-items: flex-end; gap: 18px; height: 300px; border-bottom: 2px solid #ccd; padding: 0 8px; }
+  .bar { flex: 1; background: var(--word-accent-1, #4472c4); border-radius: 6px 6px 0 0; position: relative; min-height: 2px; transition: height .3s; }
+  .bar span { position: absolute; top: -24px; left: 0; right: 0; text-align: center; font-size: 15px; }
+  .bar i { position: absolute; bottom: -26px; left: 0; right: 0; text-align: center; font-style: normal; font-size: 14px; }
+  .card { border: 1px solid #dde; border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; font-size: 16px; }
+  label { display: block; margin: 6px 0; }
+  input[type=text] { font: inherit; padding: 4px 8px; width: 60%; }
+  table { border-collapse: collapse; font-size: 13px; }
+  td, th { border: 1px solid #ccd; padding: 2px 8px; }
+  ol { margin: 4px 0; padding-left: 20px; font-size: 13px; }
+</style>
+</head>
+<body>
+<div>
+  <h1>Sales of <span id="cust" data-word="customer">(customer)</span></h1>
+  <div class="bars" id="bars"></div>
+</div>
+<div>
+  <div class="card">
+    <label>Customer <input type="text" id="custIn" data-word="customer"></label>
+    <label><input type="checkbox" id="ok" data-word="approved"> approved</label>
+    <div>Total: <b id="total" data-word="total">-</b> &middot; words: <span id="words" data-word-stat="words">-</span></div>
+    <div>Selection: <span id="sel" data-word-selection></span></div>
+  </div>
+  <table id="tbl" data-word-table="sales"></table>
+  <ol id="toc" data-word-headings data-max-level="2"></ol>
+</div>
+<script>
+  window.T = { rows: null, total: null, n: 0, sel: null, log: [] };
+  word.watchTable('sales', function (rows) {
+    T.rows = rows; T.n++;
+    var bars = document.getElementById('bars');
+    bars.innerHTML = '';
+    if (!rows) { return; }
+    var data = rows.slice(1).map(function (r) { return { name: r[0], v: parseFloat(r[2]) || 0 }; });
+    var max = Math.max.apply(null, data.map(function (d) { return d.v; }).concat([1]));
+    data.forEach(function (d) {
+      var b = document.createElement('div');
+      b.className = 'bar';
+      b.style.height = Math.round(d.v / max * 260) + 'px';
+      b.innerHTML = '<span></span><i></i>';
+      b.firstChild.textContent = d.v;
+      b.lastChild.textContent = d.name;
+      bars.appendChild(b);
+    });
+  });
+  word.watch('total', function (v) { T.total = v; });
+  word.onSelect(function (s) { T.sel = s; });
+  T.run = function (name, promise) {
+    T[name] = undefined;
+    promise.then(function (v) { T[name] = { ok: true, v: v }; }, function (e) { T[name] = { ok: false, v: String(e && e.message || e) }; });
+    return 'started';
+  };
+</script>
+</body>
+</html>
