@@ -218,6 +218,11 @@ if (-not $Only -or $Only -eq 'live') {
     Check 'pause: the views go, the pictures show' (WaitFor { (M 'DocHtml_State' @(1)) -like '2 False*' })
     [void](M 'DocHtml_Toggle')
     Check 'resume' (WaitShown 1)
+    # the buttons of the tab the document adds to the ribbon run the same code
+    [void](M 'DocHtml_RibbonToggle')
+    Check 'the button of the ribbon pauses the pages' (WaitFor { (M 'DocHtml_State' @(1)) -like '2 False*' })
+    [void](M 'DocHtml_RibbonToggle')
+    Check 'and runs them again' (WaitShown 1)
 
     # saving
     $d.Save()

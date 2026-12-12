@@ -58,6 +58,10 @@ REL_IMAGE = NS_R + '/image'
 REL_CUSTOM_XML = NS_R + '/customXml'
 REL_CUSTOM_PROPS = NS_R + '/customXmlProps'
 REL_VBA = 'http://schemas.microsoft.com/office/2006/relationships/vbaProject'
+REL_UI = 'http://schemas.microsoft.com/office/2006/relationships/ui/extensibility'
+REL_UI14 = 'http://schemas.microsoft.com/office/2007/relationships/ui/extensibility'
+UI_PART = 'customUI/customUI.xml'
+UI_MARK = 'dochtmlTab'
 PNG = b'\x89PNG\r\n\x1a\n'
 AREA = 'htmlArea'
 
@@ -1918,6 +1922,7 @@ def build(args):
     pkg.set_default('bin', CT_VBA)
     pkg.set_type(vba_part, CT_VBA)
     pkg.set_type(main, CT_DOCM)
+    put_ribbon(pkg, not args.no_ribbon)
     if args.no_author:
         clear_author(pkg)
     pkg.write(out)
@@ -1937,6 +1942,56 @@ def build(args):
         for note in notes:
             say('  ! ' + note)
     return 0
+
+
+def ribbon_xml():
+    """The tab the document adds to the ribbon of Word (Windows and Mac): three buttons that run macros of the
+    document. The labels are fixed text, not asked from the macros: the tab is complete before any code runs."""
+    ko = LANG == 'ko'
+    group = 'HTML \ube14\ub85d' if ko else 'HTML blocks'
+    buttons = [
+        ('dochtmlOpen', 'HyperlinkInsert', 'DocHtml_RibbonOpen',
+         '\ube0c\ub77c\uc6b0\uc800\ub85c \uc5f4\uae30' if ko else 'Open in browser',
+         '\uc120\ud0dd\ud55c \uadf8\ub9bc\uc758 \ud398\uc774\uc9c0(\uc5c6\uc73c\uba74 \uccab \ud398\uc774\uc9c0)\ub97c \ube0c\ub77c\uc6b0\uc800\ub85c \uc5fd\ub2c8\ub2e4. Mac \uc5d0\uc11c\ub294 \uc774\ub807\uac8c \ubd05\ub2c8\ub2e4.' if ko
+         else 'Opens the page of the selected picture (or the first page) in the browser. This is how pages are seen on a Mac.'),
+        ('dochtmlToggle', 'MacroPlay', 'DocHtml_RibbonToggle',
+         '\uba48\ucda4 / \ub2e4\uc2dc' if ko else 'Pause / run',
+         '\ud398\uc774\uc9c0\ub97c \uc7a0\uae50 \uba48\ucdb0 \uadf8\ub9bc\uc744 \uc62e\uae30\uac70\ub098 \ud06c\uae30\ub97c \ubc14\uafc9\ub2c8\ub2e4. \ub2e4\ub978 \uacf3\uc744 \ub204\ub974\uba74 \ub2e4\uc2dc \ub3d5\ub2c8\ub2e4 (Ctrl+Shift+H).' if ko
+         else 'Pauses the pages so that their pictures can be moved or resized; a click elsewhere runs them again (Ctrl+Shift+H).'),
+        ('dochtmlCheck', 'Help', 'DocHtml_RibbonCheck',
+         '\uc810\uac80' if ko else 'Check',
+         '\ud398\uc774\uc9c0\uac00 \ub728\uc9c0 \uc54a\uc744 \ub54c: \uc774 \ubb38\uc11c\uc640 \uc774 \ucef4\ud4e8\ud130\uc758 \uc0c1\ud0dc\ub97c \ubcf4\uc5ec \uc90d\ub2c8\ub2e4.' if ko
+         else 'When a page does not come up: shows the state of this document on this computer.'),
+    ]
+    out = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n',
+           '<customUI xmlns="http://schemas.microsoft.com/office/2006/01/customui"><ribbon><tabs>',
+           f'<tab id="{UI_MARK}" label="HTML"><group id="dochtmlGroup" label="{xml_attr(group)}">']
+    for bid, image, macro, label, tip in buttons:
+        out.append(f'<button id="{bid}" label="{xml_attr(label)}" screentip="{xml_attr(label)}" supertip="{xml_attr(tip)}" '
+                   f'imageMso="{image}" size="large" onAction="{macro}"/>')
+    out.append('</group></tab></tabs></ribbon></customUI>')
+    return ''.join(out)
+
+
+def put_ribbon(pkg, wanted):
+    """Adds the tab of the document to the ribbon (or takes it away again). A document that brings a ribbon of
+    its own keeps it: nothing is added then."""
+    ours = UI_PART in pkg.parts and UI_MARK in pkg.text(UI_PART)
+    other = [r for r in pkg.rels('') if r[1] in (REL_UI, REL_UI14) and not (ours and (r[2] or '').lstrip('/') == UI_PART)]
+    if not wanted:
+        if ours:
+            for rid, kind, target in pkg.rels(''):
+                if kind == REL_UI and (target or '').lstrip('/') == UI_PART:
+                    pkg.drop_rel('', rid)
+            pkg.drop_part(UI_PART)
+        return False
+    if other or (UI_PART in pkg.parts and not ours):
+        return False
+    pkg.put(UI_PART, ribbon_xml())
+    pkg.set_default('xml', 'application/xml')
+    if not any(kind == REL_UI and (target or '').lstrip('/') == UI_PART for _, kind, target in pkg.rels('')):
+        pkg.add_rel('', 'rIdDocHtmlUi', REL_UI, UI_PART)
+    return True
 
 
 def open_file(path):
@@ -1981,6 +2036,7 @@ def main(argv=None):
     ap.add_argument('--whole-folder', action='store_true', help='take every file of the folder of the page')
     ap.add_argument('--keep-pictures', action='store_true', help='Word does not renew the still pictures when the document is saved or printed')
     ap.add_argument('--no-author', action='store_true', help='clear the names of people in the document properties')
+    ap.add_argument('--no-ribbon', action='store_true', help='do not add the tab "HTML" (Open in browser, Pause, Check) to the ribbon of the document')
     ap.add_argument('--no-browser', action='store_true', help='do not use Chrome or Edge for the still pictures')
     ap.add_argument('--settle', type=int, default=3000, help='how long a page may run before its picture is taken (ms, default 3000)')
     ap.add_argument('--open', action='store_true', help='open the result in Word when it is done')

@@ -44,6 +44,8 @@ Private Const MSG_NODATA_KO As String = "{C774} {BB38}{C11C}{C5D0}{B294} HTML {B
 Private Const MSG_NODATA_EN As String = "This document holds no HTML block."
 Private Const MSG_HINT_KO As String = "{B450} {BC88} {B204}{B974}{BA74} {C774} HTML {BE14}{B85D}{C774} {BE0C}{B77C}{C6B0}{C800}{C5D0}{C11C} {C5F4}{B9BD}{B2C8}{B2E4}"
 Private Const MSG_HINT_EN As String = "Double-click to open this HTML block in the browser"
+Private Const MSG_MACPAUSE_KO As String = "Mac {C5D0}{C11C}{B294} {D398}{C774}{C9C0}{AC00} {BB38}{C11C} {C548}{C5D0}{C11C} {B3CC}{C9C0} {C54A}{C2B5}{B2C8}{B2E4}. [{BE0C}{B77C}{C6B0}{C800}{B85C} {C5F4}{AE30}]{B97C} {B204}{B974}{C138}{C694}."
+Private Const MSG_MACPAUSE_EN As String = "On a Mac the pages do not run in the document: use Open in browser."
 
 ' ---- the pages (both systems)
 Private mLoaded As Boolean, mCount As Long, mDocId As String, mOptions As String
@@ -254,6 +256,25 @@ Public Sub DocHtml_Toggle()
 #End If
 End Sub
 
+' The buttons of the tab "HTML" this document adds to the ribbon of Word (customUI/customUI.xml). They need no
+' event of Word: they also work in a document whose opening did not start this code.
+Public Sub DocHtml_RibbonOpen(Optional ByVal control As Object)
+    DocHtml_Open
+End Sub
+
+Public Sub DocHtml_RibbonToggle(Optional ByVal control As Object)
+#If Mac Then
+    MsgBox Msg(MSG_MACPAUSE_KO, MSG_MACPAUSE_EN), vbInformation, "doc-html"
+#Else
+    Hook
+    DocHtml_Toggle
+#End If
+End Sub
+
+Public Sub DocHtml_RibbonCheck(Optional ByVal control As Object)
+    DocHtml_Check
+End Sub
+
 Public Function DocHtml_Version() As String
     DocHtml_Version = DH_VERSION
 End Function
@@ -298,12 +319,18 @@ Public Function DhDoubleClick() As Boolean
     On Error Resume Next
     mEvN(2) = mEvN(2) + 1
     If Not LoadData() Then Exit Function
-    n = PageOfSelection()
-    If n < 1 Or n > mCount Then Exit Function
+    n = PageAtClick()
 #If Mac Then
+    If n < 1 Or n > mCount Then
+        ' a second look once Word has done what a double click does (it selects the picture)
+        Application.OnTime Now + TimeSerial(0, 0, 1), "DhAfterDoubleClick"
+        Exit Function
+    End If
+    LogIt "double click: page " & n
     OpenInBrowser n
     DhDoubleClick = True
 #Else
+    If n < 1 Or n > mCount Then Exit Function
     If mPaused Then Exit Function
     If mEngineBad Then
         OpenInBrowser n
@@ -316,6 +343,19 @@ Public Function DhDoubleClick() As Boolean
     End If
 #End If
 End Function
+
+' A Mac, a moment after a double click that was not on a selected picture: Word has selected what was clicked.
+Public Sub DhAfterDoubleClick()
+#If Mac Then
+    Dim n As Long
+    On Error Resume Next
+    If Not LoadData() Then Exit Sub
+    n = PageOfSelection()
+    If n < 1 Or n > mCount Then Exit Sub
+    LogIt "double click: page " & n & " (seen after the click)"
+    OpenInBrowser n
+#End If
+End Sub
 
 ' The document is about to be saved or printed (clsDhEvents): the still pictures become what the pages show.
 Public Sub DhBeforeSave()
@@ -1075,6 +1115,33 @@ Public Function DocHtml_SelfTest() As String
     Exit Function
 Fail:
     DocHtml_SelfTest = "error " & Err.Number & " " & Err.Description
+End Function
+
+' The page whose picture a double click hit. Word tells of the double click before it selects anything: the
+' picture is selected already (the first click did it), or - in a Word that may not change the document and so
+' selects no pictures (read-only, Word for Mac without a licence) - the insertion point sits right next to it.
+Private Function PageAtClick() As Long
+    Dim sel As Object, r As Object, a As Long, b As Long, last As Long
+    On Error GoTo Fail
+    PageAtClick = PageOfSelection()
+    If PageAtClick > 0 Then Exit Function
+    If Not Application.ActiveDocument Is ThisDocument Then Exit Function
+    Set sel = Application.Selection
+    ' 1 = an insertion point, in the main text
+    If sel.Type <> 1 Then Exit Function
+    If sel.StoryType <> 1 Then Exit Function
+    a = sel.Start - 1
+    If a < 0 Then a = 0
+    b = sel.Start + 1
+    last = ThisDocument.Content.End
+    If b > last Then b = last
+    If b <= a Then Exit Function
+    Set r = ThisDocument.Range(a, b)
+    If r.InlineShapes.Count <> 1 Then Exit Function
+    PageAtClick = AreaPage(CStr(r.InlineShapes(1).Title))
+    Exit Function
+Fail:
+    PageAtClick = 0
 End Function
 
 ' Whether Word tells this code what happens in the document, and what is selected now.
