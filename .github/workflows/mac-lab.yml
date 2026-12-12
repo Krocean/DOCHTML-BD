@@ -1,0 +1,32 @@
+# Experiments on a real Mac (GitHub-hosted macOS runner). Lives only on the mac-lab branch.
+# Word for Mac (no Microsoft 365 sign-in) opens documents built on Windows and on the Mac itself; the script
+# runs the macros a person would run, double-clicks the picture of the page and records what happened
+# (screenshots, the text of the page in the browser, where the files went).
+name: Mac lab
+
+on:
+  push:
+    branches: [mac-lab]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-lab
+  cancel-in-progress: true
+
+jobs:
+  word:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Word for Mac
+        continue-on-error: true
+        run: bash dev/mac-lab/word.sh lab
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: word-macos
+          path: lab
