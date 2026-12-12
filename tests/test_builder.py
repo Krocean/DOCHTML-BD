@@ -101,7 +101,9 @@ def main():
     except Exception as e:  # noqa: BLE001
         info = {}
         check('--json prints the result as JSON', False, e)
-    check('the result names the file and the block', info.get('out') == str(out2.resolve()) and len(info.get('blocks', [])) == 1 and info['blocks'][0]['n'] == 1, info)
+    # (the same file may be spelled in two ways: a short name on Windows, /private/var on a Mac)
+    check('the result names the file and the block', bool(info.get('out')) and Path(info['out']).resolve() == out2.resolve()
+          and len(info.get('blocks', [])) == 1 and info['blocks'][0]['n'] == 1, info)
     f = parts(out2)
     doc = f['word/document.xml'].decode('utf-8')
     check('the placeholder is gone, the rest of the document is as it was',

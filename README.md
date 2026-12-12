@@ -23,7 +23,7 @@ AI(Claude Code · Codex · Gemini CLI)에게 "이 보고서의 표로 움직이�
 - 📏 **글처럼 흐르는 페이지**: `--fluid` 로 넣으면 본문 폭에 맞춰 흐르고, 내용이 늘면 자리의 높이가 따라 늘어 아래 글을 밀어냅니다.
 - 🖨️ **종이와 PDF 에는 그 순간의 화면**: 저장·인쇄할 때 정지 그림이 지금 화면으로 바뀝니다. 매크로를 못 쓰는 곳에서도 문서가 비지 않습니다.
 - 📦 **파일 하나**: 서버·애드인 없이 `.docm` 하나. 받는 사람은 아무것도 설치하지 않습니다.
-- 🛠️ **만들기는 어디서나**: 빌더는 Python 만 씁니다. Word 없이, Windows · macOS · Linux 에서 같은 파일이 나옵니다.
+- 🛠️ **만들기는 어디서나**: 빌더는 Python 만 씁니다. Word 없이, Windows · macOS · Linux 에서 만듭니다.
 
 [English](README-EN.md) · [설치](#설치) · [직접 만들기](#직접-만들기) · [문서와 연결하기](#문서와-연결하기) · [예제](#예제) · [되는 곳](#되는-곳) · [동작 원리](references/how-it-works.md) · [변경 이력](CHANGELOG.md)
 
@@ -161,7 +161,7 @@ word.goto({ heading: 3 });                                     // 문서를 세 
 | **Mac 의 Word** (매크로 허용) | 정지 그림. 두 번 누르면 브라우저로 열려 문서의 값을 보여 줌(읽기) | <!-- mac-status -->실제 Mac 에서 아직 확인하지 못함 |
 | 매크로를 허용하지 않은 Word, 웹용 Word, 휴대폰, 인쇄, PDF | 정지 그림 | 정지 그림이 문서에 들어 있는 것은 빌더 시험으로 확인. 웹용 Word 와 휴대폰 앱에서 직접 열어 보지는 못함 |
 
-**만드는 곳**: Windows · macOS · Linux (Python 3.9 와 최신, GitHub Actions 에서 올릴 때마다 시험).
+**만드는 곳**: Windows · macOS · Linux (GitHub Actions 에서 올릴 때마다 시험: 세 곳의 최신 Python, Windows 의 Python 3.9).
 
 ## 성능
 

@@ -22,7 +22,7 @@ Tell an AI agent (Claude Code, Codex, Gemini CLI) "put a live chart of this repo
 - 📏 **Pages that flow like text** — with `--fluid` the page is as wide as the text and its place grows with its content, pushing the text below.
 - 🖨️ **Paper and PDF show the page as it was** — the still picture is renewed on save and print, so the document is never empty where macros cannot run.
 - 📦 **One file** — no server, no add-in. The person who receives the `.docm` installs nothing.
-- 🛠️ **Build anywhere** — the builder is plain Python. No Word needed; Windows, macOS and Linux write the same file.
+- 🛠️ **Build anywhere** — the builder is plain Python. No Word needed; it runs on Windows, macOS and Linux.
 
 > **Sister projects**: [PPHTML-BD](https://github.com/Krocean/PPHTML-BD) (web pages in PowerPoint slide shows) · [XLHTML-BD](https://github.com/Krocean/XLHTML-BD) (web pages on Excel sheets).
 
@@ -102,7 +102,7 @@ The whole interface: [references/word-api.md](references/word-api.md) (Korean; t
 | **Word for Mac** (macros allowed) | the still picture; a double click opens the page in the browser with the values of the document (read-only) | <!-- mac-status -->not yet verified on a real Mac |
 | Word without macros, Word for the web, phones, paper, PDF | the still picture | that the picture is in the document: builder tests. Not opened by hand in Word for the web or on a phone |
 
-**Building**: Windows, macOS, Linux (Python 3.9 and current, tested on every push).
+**Building**: Windows, macOS, Linux (tested on every push: the current Python on all three, Python 3.9 on Windows).
 
 ## Performance
 
