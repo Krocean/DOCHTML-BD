@@ -45,7 +45,7 @@ places() { echo "$HOME/Library/Containers/com.microsoft.Word" "$HOME/Library/Gro
 # where the files of the page went: $1 = the name the copy of word-snapshot.js gets
 where_files() {
   for base in "$HOME/Library/Containers/com.microsoft.Word" "$HOME/Library/Group Containers/UBF8T346G9.Office" /private/var/folders "$out"; do
-    find "$base" -name 'word-snapshot.js' 2>/dev/null | while read -r f; do
+    find "$base" -name 'word-snapshot.js' -not -path '*selftest_*' 2>/dev/null | while read -r f; do
       log "snapshot: $f"
       ls -la "$(dirname "$f")" | tee -a "$out/steps.log"
       cp "$f" "$out/$1" 2>/dev/null
@@ -96,6 +96,27 @@ python3 "$root/scripts/html2word.py" "$root/examples/quarterly-report/chart" --d
 unzip -l "$out/mac-built.docm" 2>&1 | tail -20 | tee -a "$out/steps.log"
 cp "$root/examples/quarterly-report.docm" "$out/win-built.docm"
 
+# the check a person runs (a message box, and the same text as a file): $1 = name for the files of this step
+check() {
+  ask 'run VB macro macro name "DocHtml_Check"' "$1-as.txt" 9
+  cliclick kp:return >/dev/null 2>&1
+  sleep 2
+  where_check "$1.txt"
+}
+# a picture of the page as Word wrote it (the screen of this machine shows the pages of Safari blank):
+# $1 = name of the picture. The newest folder with word-snapshot.js is copied and shown by Chrome without a window.
+page_picture() {
+  newest="$(for base in "$HOME/Library/Containers/com.microsoft.Word" "$HOME/Library/Group Containers/UBF8T346G9.Office" /private/var/folders; do find "$base" -name 'word-snapshot.js' -not -path '*selftest_*' 2>/dev/null; done | head -1)"
+  [ -z "$newest" ] && { log "page picture $1: no folder of a page"; return; }
+  rm -rf "$out/$1.page"; cp -R "$(dirname "$newest")" "$out/$1.page"
+  entry="$(ls "$out/$1.page" | grep -i '\.html$' | head -1)"
+  ( '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' --headless=new --no-first-run --disable-gpu --hide-scrollbars \
+      --user-data-dir="$out/chrome-profile" --window-size=960,540 --virtual-time-budget=4000 \
+      --screenshot="$out/$1.png" "file://$out/$1.page/$entry" >>"$out/steps.log" 2>&1 & pid=$!; sleep 25; kill $pid 2>/dev/null )
+  rm -rf "$out/chrome-profile"
+  [ -f "$out/$1.png" ] && log "page picture $1: taken from $newest" || log "page picture $1: Chrome wrote none"
+}
+
 # $1 = the document, $2 = the letter of the screenshots, $3 = full | short
 try_doc() {
   doc="$1"; p="$2"
@@ -108,81 +129,59 @@ try_doc() {
   sheets enable
   sleep 5
   shot "${p}02-ready"
-  ui dump
 
-  # 1. do the macros compile and run on this Mac, can the files of a page be written? (a message box + a file)
-  ( osascript -e "tell application \"$wd\" to run VB macro macro name \"DocHtml_Check\"" >"$out/${p}-as-check.txt" 2>&1 & pid=$!
-    sleep 12; screencapture -x "$out/${p}03-check.png"
-    osascript -l JavaScript "$here/ui.js" "$wd" texts >"$out/${p}03-check-texts.txt" 2>&1 & tp=$!
-    sleep 15; kill $tp 2>/dev/null
-    osascript -l JavaScript "$here/ui.js" "$wd" press '^ok$' >>"$out/steps.log" 2>&1
-    sleep 2; cliclick kp:return >/dev/null 2>&1; sleep 3; kill $pid 2>/dev/null )
-  log "AppleScript DocHtml_Check: $(tr '\n\r' '  ' <"$out/${p}-as-check.txt" | cut -c1-600)"
-  log "texts of the check: $(tr '\n\r' '  ' <"$out/${p}03-check-texts.txt" | cut -c1-2000)"
-  where_check "${p}-check.txt"
-  shot "${p}04-after-check"
-  ui dump
+  # 1. do the macros compile and run on this Mac, can the files of a page be written, did the opening start the code?
+  check "${p}-check-1"
+  shot "${p}03-after-check"
 
-  # 2. the macro a person runs: the page opens in the browser with the values of the document
+  if [ "${3:-full}" = full ]; then
+    # 2. the way of a person: a double click on the picture of the page. The chart is further down: a page down at
+    #    a time until its orange bar is seen.
+    spot=''
+    for try in 1 2 3 4; do
+      shot "${p}04-looking-$try"
+      spot="$(python3 "$here/find_color.py" "$out/${p}04-looking-$try.png" 2>>"$out/steps.log")"
+      log "orange bar of the still picture, try $try (x y of its middle, size of the screenshot): ${spot:-not found}"
+      [ -n "$spot" ] && break
+      cliclick kp:page-down >>"$out/steps.log" 2>&1
+      sleep 3
+    done
+    if [ -n "$spot" ]; then
+      read -r sx sy pw ph <<<"$spot"
+      sw="$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F', ' '{print $3}')"
+      pt="$(awk -v x="$sx" -v y="$sy" -v pw="$pw" -v sw="$sw" 'BEGIN { s = sw / pw; printf "%d,%d", x * s, y * s }')"
+      log "one click at $pt"
+      cliclick "c:$pt" >>"$out/steps.log" 2>&1; sleep 2
+      shot "${p}05-after-click"
+      check "${p}-check-2-clicked"
+      forget
+      log "double click at $pt"
+      cliclick "dc:$pt" >>"$out/steps.log" 2>&1
+      sleep 12
+      shot "${p}06-after-double-click"
+      log "frontmost: $(front)"
+      browsers
+      where_files "${p}-snapshot-dc.js"
+      if [ -f "$out/${p}-snapshot-dc.js" ]; then log 'the double click wrote the files of the page'; else log 'no files after the double click'; fi
+      page_text "${p}-page-double-click.txt"
+      page_picture "${p}07-page-after-double-click"
+      open -a "$app"; sleep 3
+      check "${p}-check-3-after-double-click"
+      killall Safari >/dev/null 2>&1; sleep 2
+    fi
+  fi
+
+  # 3. the macro a person can run instead: the page opens in the browser with the values of the document
+  forget
+  open -a "$app"; sleep 3
   ask 'run VB macro macro name "DocHtml_Open"' "${p}-as-open.txt" 25
   sleep 8
-  shot "${p}05-open"
+  shot "${p}08-open"
   log "frontmost: $(front)"
   browsers
-  where_files "${p}-snapshot-1.js"
-  page_text "${p}-page-first.txt"
-  [ "${3:-full}" = short ] && return
-
-  # 3. the document changes: does the page in the browser follow?
-  open -a "$app"; sleep 3
-  ask 'set content of text object of (cell 3 of row 2 of table 1 of active document) to "2400"' "${p}-as-cell.txt"
-  ask 'select (text object of paragraph 3 of active document)' "${p}-as-select.txt"
-  sleep 8
-  shot "${p}06-after-change"
-  where_files "${p}-snapshot-2.js"
-  if [ -f "$out/${p}-snapshot-1.js" ] && [ -f "$out/${p}-snapshot-2.js" ]; then
-    if cmp -s "$out/${p}-snapshot-1.js" "$out/${p}-snapshot-2.js"; then log 'snapshot unchanged after the change'; else log 'snapshot CHANGED after the change'; fi
-  fi
-  osascript -e 'tell application "System Events" to set frontmost of (first process whose name is "Safari") to true' >>"$out/steps.log" 2>&1
-  sleep 6
-  shot "${p}07-browser-again"
-  page_text "${p}-page-after-change.txt"
-
-  # 4. the way of a person: a double click on the picture of the page
-  killall Safari >/dev/null 2>&1; sleep 2
-  forget
-  open -a "$app"; sleep 4
-  # the chart is further down the page: a smaller view first, then a page down at a time until its orange bar is seen
-  ask 'set percentage of zoom options of view of active window to 50' "${p}-as-zoom.txt" 10
-  sleep 3
-  spot=''
-  for try in 1 2 3 4; do
-    shot "${p}08-before-double-click-$try"
-    spot="$(python3 "$here/find_color.py" "$out/${p}08-before-double-click-$try.png" 2>>"$out/steps.log")"
-    log "orange bar of the still picture, try $try (x y of its middle, size of the screenshot): ${spot:-not found}"
-    [ -n "$spot" ] && break
-    cliclick kp:page-down >>"$out/steps.log" 2>&1
-    sleep 3
-  done
-  if [ -n "$spot" ]; then
-    read -r sx sy pw ph <<<"$spot"
-    sw="$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F', ' '{print $3}')"
-    pt="$(awk -v x="$sx" -v y="$sy" -v pw="$pw" -v sw="$sw" 'BEGIN { s = sw / pw; printf "%d,%d", x * s, y * s }')"
-    log "double click at $pt"
-    cliclick "c:$pt" >>"$out/steps.log" 2>&1; sleep 1
-    cliclick "dc:$pt" >>"$out/steps.log" 2>&1
-    sleep 12
-    shot "${p}09-after-double-click"
-    log "frontmost: $(front)"
-    browsers
-    where_files "${p}-snapshot-3.js"
-    [ -f "$out/${p}-snapshot-3.js" ] && log 'the double click wrote the files of the page' || log 'no files after the double click'
-    page_text "${p}-page-double-click.txt"
-  fi
-  open -a "$app"; sleep 3
-  ask 'run VB macro macro name "DocHtml_Check"' "${p}-as-check2.txt" 10
-  cliclick kp:return >/dev/null 2>&1
-  where_check "${p}-check-2.txt"
+  where_files "${p}-snapshot-open.js"
+  page_text "${p}-page-open.txt"
+  page_picture "${p}09-page-after-open"
 }
 
 log 'B. the document built on Windows (examples/quarterly-report.docm)'
