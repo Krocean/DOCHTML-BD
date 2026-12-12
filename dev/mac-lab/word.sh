@@ -121,89 +121,82 @@ page_picture() {
   [ -f "$out/$1.png" ] && log "page picture $1: taken from $newest" || log "page picture $1: Chrome wrote none"
 }
 
-# $1 = the document, $2 = the letter of the screenshots, $3 = full | short
-try_doc() {
-  doc="$1"; p="$2"
-  killall "$wd" >/dev/null 2>&1; sleep 6
+# what happened after something was done that should open the page: $1 = prefix of the files, $2 = what was done
+opened() {
+  sleep 10
+  shot "$1-after"
+  log "$2 -> frontmost: $(front)"
+  browsers
+  where_files "$1-snapshot.js"
+  if [ -f "$out/$1-snapshot.js" ]; then log "RESULT $2: the files of the page were written"; else log "RESULT $2: NO files of a page"; fi
+  page_text "$1-page.txt"
+  if grep -q 'Contoso' "$out/$1-page.txt" 2>/dev/null; then log "RESULT $2: the browser shows the page with the values of the document"; else log "RESULT $2: the browser does NOT show the page"; fi
+  killall Safari >/dev/null 2>&1; sleep 2
+  open -a "$app"; sleep 3
+}
+# the tab of the document in the ribbon, and its button "Open in browser": $1 = prefix
+ribbon_open() {
+  forget
+  log "ribbon: $(osascript -l JavaScript "$here/ui.js" "$wd" ribbon HTML 'open in browser' 2>&1 | tr '\n' '~' | cut -c1-2500)"
+  shot "$1-tab"
+  opened "$1" 'the button of the ribbon'
+}
+# a page down at a time until the orange bar of the chart is seen, then a double click on it: $1 = prefix
+double_click_picture() {
+  spot=''
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    screencapture -x "$out/$1-looking.png" 2>>"$out/steps.log"
+    spot="$(python3 "$here/find_color.py" "$out/$1-looking.png" 2>>"$out/steps.log")"
+    [ -n "$spot" ] && break
+    cliclick kp:page-down >>"$out/steps.log" 2>&1
+    sleep 3
+  done
+  log "orange bar of the still picture after $try look(s) (x y of its middle, size of the screenshot): ${spot:-not found}"
+  [ -z "$spot" ] && return
+  read -r sx sy pw ph <<<"$spot"
+  sw="$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F', ' '{print $3}')"
+  pt="$(awk -v x="$sx" -v y="$sy" -v pw="$pw" -v sw="$sw" 'BEGIN { s = sw / pw; printf "%d,%d", x * s, y * s }')"
+  forget
+  log "double click at $pt"
+  cliclick "dc:$pt" >>"$out/steps.log" 2>&1
+  opened "$1" 'a double click on the picture'
+}
+# opens a document: $1 = the document, $2 = prefix, $3 = fresh (Word is started by it) | running
+open_doc() {
+  if [ "$3" = fresh ]; then
+    killall "$wd" >/dev/null 2>&1; sleep 6
+  fi
   killall Safari 'Google Chrome' >/dev/null 2>&1
   forget
-  open -a "$app" "$doc"
-  sleep 45
-  shot "${p}01-opened"
+  open -a "$app" "$1"
+  if [ "$3" = fresh ]; then sleep 45; else sleep 20; fi
+  shot "$2-01-opened"
   sheets enable
   sleep 5
-  shot "${p}02-ready"
-
-  # 1. do the macros compile and run on this Mac, can the files of a page be written, did the opening start the code?
-  check "${p}-check-1"
-  shot "${p}03-after-check"
-
-  if [ "${3:-full}" = full ]; then
-    # 2. the way of a person: a double click on the picture of the page. The chart is further down: a page down at
-    #    a time until its orange bar is seen.
-    spot=''
-    for try in 1 2 3 4 5 6 7 8 9 10; do
-      shot "${p}04-looking-$try"
-      spot="$(python3 "$here/find_color.py" "$out/${p}04-looking-$try.png" 2>>"$out/steps.log")"
-      log "orange bar of the still picture, try $try (x y of its middle, size of the screenshot): ${spot:-not found}"
-      [ -n "$spot" ] && break
-      cliclick kp:page-down >>"$out/steps.log" 2>&1
-      sleep 3
-    done
-    if [ -n "$spot" ]; then
-      read -r sx sy pw ph <<<"$spot"
-      sw="$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F', ' '{print $3}')"
-      pt="$(awk -v x="$sx" -v y="$sy" -v pw="$pw" -v sw="$sw" 'BEGIN { s = sw / pw; printf "%d,%d", x * s, y * s }')"
-      log "one click at $pt"
-      cliclick "c:$pt" >>"$out/steps.log" 2>&1; sleep 2
-      shot "${p}05-after-click"
-      check "${p}-check-2-clicked"
-      forget
-      log "double click at $pt"
-      cliclick "dc:$pt" >>"$out/steps.log" 2>&1
-      sleep 12
-      shot "${p}06-after-double-click"
-      log "frontmost: $(front)"
-      browsers
-      where_files "${p}-snapshot-dc.js"
-      if [ -f "$out/${p}-snapshot-dc.js" ]; then log 'the double click wrote the files of the page'; else log 'no files after the double click'; fi
-      page_text "${p}-page-double-click.txt"
-      page_picture "${p}07-page-after-double-click"
-      open -a "$app"; sleep 3
-      check "${p}-check-3-after-double-click"
-      killall Safari >/dev/null 2>&1; sleep 2
-    fi
-  fi
-
-  # 3. the macro a person can run instead: the page opens in the browser with the values of the document
-  forget
-  open -a "$app"; sleep 3
-  ask 'run VB macro macro name "DocHtml_Open"' "${p}-as-open.txt" 25
-  sleep 8
-  shot "${p}08-open"
-  log "frontmost: $(front)"
-  browsers
-  where_files "${p}-snapshot-open.js"
-  page_text "${p}-page-open.txt"
-  page_picture "${p}09-page-after-open"
+  shot "$2-02-ready"
 }
 
-log 'B. the document built on Windows (examples/quarterly-report.docm)'
-try_doc "$out/win-built.docm" b full
+log 'B. the document built on Windows; Word is started by opening it. No macro is run by hand before the button.'
+open_doc "$out/win-built.docm" b fresh
+ribbon_open b-ribbon
+check b-check-after-ribbon
+double_click_picture b-dc
+check b-check-after-double-click
+page_picture b-page
 
-# Does a document start its code by itself when it is opened in a Word that is already up (not at its launch)?
-log 'B2. a second copy, opened in the running Word'
+log 'B2. a second copy, opened in the running Word: the double click comes first, nothing else was run in it'
 cp "$out/win-built.docm" "$out/win-built-2.docm"
-open -a "$app" "$out/win-built-2.docm"
-sleep 20
-shot b2-01-opened
-sheets enable
-sleep 5
-shot b2-02-ready
+open_doc "$out/win-built-2.docm" b2 running
+double_click_picture b2-dc
 check b2-check
+ribbon_open b2-ribbon
+
 if [ -f "$out/mac-built.docm" ]; then
-  log 'C. the document built on this Mac'
-  try_doc "$out/mac-built.docm" c short
+  log 'C. the document built on this Mac; Word is started by opening it'
+  open_doc "$out/mac-built.docm" c fresh
+  ribbon_open c-ribbon
+  check c-check
+  page_picture c-page
 else
   log 'C. the builder wrote no file'
 fi

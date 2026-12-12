@@ -47,6 +47,69 @@ function run(argv) {
       return 'clicked menu: ' + path.join(' > ');
     } catch (e) { return 'menu failed: ' + e; }
   }
+  if (mode === 'ribbon') {
+    // Press a tab of the ribbon, then a button on it:  ribbon HTML 'open in browser'
+    // The text of the document is never listed (a large document takes System Events minutes): only the tab
+    // groups, and the parts of the window that are not the text.
+    const tabRe = new RegExp('^' + argv[1] + '$', 'i');
+    const btnRe = argv[2] ? new RegExp(argv[2], 'i') : null;
+    const nameOf = (el) => { for (const k of ['name', 'title', 'description']) { try { const v = el[k](); if (v && typeof v === 'string') return v; } catch (e) { /* none */ } } return ''; };
+    for (const w of p.windows()) {
+      if (isDialog(w)) continue;
+      let groups = [];
+      try { groups = w.tabGroups(); } catch (e) { groups = []; }
+      out.push('window: ' + nameOf(w) + ', tab groups: ' + groups.length);
+      let tabHit = null;
+      for (const g of groups) {
+        let tabs = [];
+        try { tabs = g.radioButtons(); } catch (e) { tabs = []; }
+        out.push('  tabs: ' + tabs.map(nameOf).join(', '));
+        for (const t of tabs) { if (tabRe.test(nameOf(t))) { tabHit = t; break; } }
+        if (tabHit) break;
+      }
+      if (!tabHit) continue;
+      try { tabHit.click(); out.push('clicked tab: ' + nameOf(tabHit)); } catch (e) { out.push('tab click failed: ' + e); }
+      if (!btnRe) return out.join('\n');
+      delay(2);
+      const seen = [];
+      const look = (els) => {
+        for (const el of els) {
+          let role = '';
+          try { role = el.role(); } catch (e) { continue; }
+          if (role !== 'AXButton' && role !== 'AXMenuButton' && role !== 'AXCheckBox') continue;
+          const text = nameOf(el);
+          if (text) seen.push(text);
+          if (btnRe.test(text)) { el.click(); return text; }
+        }
+        return '';
+      };
+      let pressed = '';
+      for (const g of groups) {
+        let els = [];
+        try { els = g.entireContents(); } catch (e) { els = []; }
+        pressed = look(els);
+        if (pressed) break;
+      }
+      if (!pressed) {
+        let kids = [];
+        try { kids = w.uiElements(); } catch (e) { kids = []; }
+        for (const k of kids) {
+          let role = '';
+          try { role = k.role(); } catch (e) { continue; }
+          if (/AXSplitGroup|AXLayoutArea|AXTextArea|AXWebArea/.test(role)) continue;
+          let els = [];
+          try { els = k.entireContents(); } catch (e) { els = []; }
+          if (els.length > 1500) { out.push('  skipped a part with ' + els.length + ' elements (' + role + ')'); continue; }
+          pressed = look(els);
+          if (pressed) break;
+        }
+      }
+      out.push('buttons seen: ' + seen.slice(0, 80).join(' | ').slice(0, 1500));
+      out.push('pressed button: ' + (pressed || 'nothing'));
+      return out.join('\n');
+    }
+    return out.concat('clicked tab: nothing').join('\n');
+  }
   if (mode === 'press') {
     // Press the first button whose text fits (press '^run$').
     const re = new RegExp(argv[1], 'i');
