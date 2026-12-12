@@ -22,7 +22,11 @@ sheets() {
     state="$(osascript -l JavaScript "$here/ui.js" "$wd" state 2>&1)"
     log "state: $state"
     case "$state" in dialog*) ;; *) break ;; esac
-    log "macro sheet: $(osascript -l JavaScript "$here/ui.js" "$wd" macros "$1" 2>&1 | tr '\n' ' ' | cut -c1-500)"
+    answer="$(osascript -l JavaScript "$here/ui.js" "$wd" macros "$1" 2>&1 | tr '\n' ' ')"
+    log "macro sheet: $(echo "$answer" | cut -c1-500)"
+    # (after the macro question the document comes up: nothing else is pressed in that round, or the
+    # fallback of "dismiss" would close the window of the document)
+    case "$answer" in *'clicked: Enable Macros'*|*'clicked: Disable Macros'*) sleep 8; continue ;; esac
     ui dismiss
     sleep 6
   done
@@ -138,7 +142,7 @@ try_doc() {
     # 2. the way of a person: a double click on the picture of the page. The chart is further down: a page down at
     #    a time until its orange bar is seen.
     spot=''
-    for try in 1 2 3 4; do
+    for try in 1 2 3 4 5 6 7 8 9 10; do
       shot "${p}04-looking-$try"
       spot="$(python3 "$here/find_color.py" "$out/${p}04-looking-$try.png" 2>>"$out/steps.log")"
       log "orange bar of the still picture, try $try (x y of its middle, size of the screenshot): ${spot:-not found}"
@@ -186,6 +190,17 @@ try_doc() {
 
 log 'B. the document built on Windows (examples/quarterly-report.docm)'
 try_doc "$out/win-built.docm" b full
+
+# Does a document start its code by itself when it is opened in a Word that is already up (not at its launch)?
+log 'B2. a second copy, opened in the running Word'
+cp "$out/win-built.docm" "$out/win-built-2.docm"
+open -a "$app" "$out/win-built-2.docm"
+sleep 20
+shot b2-01-opened
+sheets enable
+sleep 5
+shot b2-02-ready
+check b2-check
 if [ -f "$out/mac-built.docm" ]; then
   log 'C. the document built on this Mac'
   try_doc "$out/mac-built.docm" c short
